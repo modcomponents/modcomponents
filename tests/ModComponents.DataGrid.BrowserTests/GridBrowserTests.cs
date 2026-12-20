@@ -119,6 +119,30 @@ public class GridBrowserTests(string engine)
         Assert.That(_consoleErrors, Is.Empty);
     }
 
+    // The in-memory source answers at once. If that answer beats Virtualize's first measurement of the empty grid, it
+    // asks for the end of the list, shows it for a moment and only then comes back to the top. The observer sees every
+    // row that is ever put in the page, however briefly.
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task The_first_load_never_shows_rows_from_the_end_of_the_list(bool touch)
+    {
+        _context = await _browser.NewContextAsync(new BrowserNewContextOptions { ViewportSize = new ViewportSize { Width = 1280, Height = 800 }, HasTouch = touch, IsMobile = touch && engine != "firefox" });
+        var page = await _context.NewPageAsync();
+        await page.AddInitScriptAsync("""
+            window.__highestRow = 0;
+            new MutationObserver(() => {
+                for (const row of document.querySelectorAll('.mod-grid-body [aria-rowindex]'))
+                    window.__highestRow = Math.max(window.__highestRow, Number(row.getAttribute('aria-rowindex')));
+            }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-rowindex'] });
+            """);
+
+        await page.GotoAsync(SampleServer.BaseUrl);
+        await page.Locator(DataRows).First.WaitForAsync(new LocatorWaitForOptions { Timeout = 90_000 });
+        await SettleAsync(page);
+
+        Assert.That(await page.EvaluateAsync<int>("window.__highestRow"), Is.InRange(2, 200)); // a screenful and overscan
+    }
+
     [Test]
     public async Task Clicking_a_header_cycles_ascending_descending_none()
     {

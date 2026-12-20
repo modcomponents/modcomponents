@@ -28,8 +28,9 @@ public class ModDataGridTests : BunitContext
         Action<ComponentParameterCollectionBuilder<ModDataGrid<Lease, int>>>? configure = null,
         IReadOnlyList<GridColumnDefinition<Lease>>? columns = null,
         GridViewState? viewState = null,
-        IGridDataSource<Lease>? source = null) =>
-        Render<ModDataGrid<Lease, int>>(p =>
+        IGridDataSource<Lease>? source = null)
+    {
+        var grid = Render<ModDataGrid<Lease, int>>(p =>
         {
             p.Add(g => g.Columns, columns ?? TestData.Columns);
             if (viewState is not null) p.Add(g => g.ViewState, viewState);
@@ -38,6 +39,11 @@ public class ModDataGridTests : BunitContext
             p.Add(g => g.AriaLabel, "Leases");
             configure?.Invoke(p);
         });
+
+        // The first load finishes just after the render and renders again. A click must not race that render.
+        if (source is null) grid.WaitForState(() => grid.Find("[role=grid]").HasAttribute("aria-rowcount"));
+        return grid;
+    }
 
     private static string[] Headers(IRenderedComponent<ModDataGrid<Lease, int>> grid) =>
         grid.FindAll("[role=columnheader]").Select(h => h.TextContent.Trim()).ToArray();
