@@ -30,6 +30,7 @@ public partial class ModDataGrid<TItem, TKey> : IAsyncDisposable where TKey : no
     private IReadOnlyList<GridColumnDefinition<TItem>> _visible = [];
     private double _totalWidth;
     private double _rowHeight;
+    private double _loadedRowHeight; // the row height of the Virtualize that rows were last loaded for
     private bool _coarse;
     private int? _totalCount;
     private bool _refreshPending;
@@ -227,6 +228,14 @@ public partial class ModDataGrid<TItem, TKey> : IAsyncDisposable where TKey : no
         BeginLoad();
         try
         {
+            // A Virtualize with no rows yet (first load, after none or a failure, or recreated for a new row height)
+            // measures both of its spacers at once. A source that answers at once, such as the in-memory one, would
+            // answer between the two, and against a known row count the second one means "the bottom is in view": the
+            // grid would ask for the end of the list and show it. Later loads stay synchronous, so scrolling does not
+            // flash placeholders.
+            if (_totalCount is null or 0 || _loadedRowHeight != _rowHeight)
+                await Task.Yield();
+
             var page = await DataSource.GetPageAsync(_state, request.StartIndex, request.Count, request.CancellationToken);
 
             var rows = new GridRow<TItem>[page.Items.Count];
@@ -240,6 +249,7 @@ public partial class ModDataGrid<TItem, TKey> : IAsyncDisposable where TKey : no
             var changed = _error is not null || _totalCount != page.TotalCount || activeWasShown != IsActiveCellRendered;
             _error = null;
             _totalCount = page.TotalCount;
+            _loadedRowHeight = _rowHeight;
             _active = GridNavigation.Clamp(_active, page.TotalCount, _visible.Count);
 
             // aria-rowcount, the empty state and aria-activedescendant live outside Virtualize, which does not render them.
