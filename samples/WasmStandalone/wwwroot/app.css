@@ -1,0 +1,12 @@
+/* Sample page chrome only. The grid's look comes from mod-datagrid.css and its tokens. */
+html, body { margin: 0; height: 100%; }
+body { font-family: var(--mod-font-family); background: var(--mod-color-surface); color: var(--mod-color-text); }
+main { display: flex; flex-direction: column; height: 100dvh; box-sizing: border-box; padding: 12px; gap: 12px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
+.bar h1 { margin: 0; font-size: 18px; font-weight: 600; }
+.bar small { color: var(--mod-color-text-muted); font-weight: 400; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 14px; }
+.controls select { font: inherit; font-size: max(16px, 1em); }
+/* The grid fills what is left of the page. */
+.lease-grid { --mod-grid-height: 100%; flex: 1; min-height: 0; }
+.status { font-size: 12px; color: var(--mod-color-text-muted); }

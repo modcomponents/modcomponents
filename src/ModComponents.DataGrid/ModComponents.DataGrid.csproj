@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+	<Import Project="..\..\ModComponents.Package.props" />
+	<PropertyGroup>
+		<TargetFrameworks>net9.0;net10.0;net11.0</TargetFrameworks>
+		<GenerateDocumentationFile>true</GenerateDocumentationFile>
+		<IsTrimmable>true</IsTrimmable>
+		<IsAotCompatible>true</IsAotCompatible>
+		<PackageId>ModComponents.DataGrid</PackageId>
+		<Description>A virtualized Blazor data grid with click-to-sort, visible columns and a data source interface. Plain CSS with design tokens, light and dark themes, no dependencies beyond Blazor.</Description>
+		<PackageTags>blazor;grid;datagrid;virtualization;razor-components;accessibility</PackageTags>
+	</PropertyGroup>
+	<ItemGroup>
+		<None Include="README.md" Pack="true" PackagePath="/" />
+		<SupportedPlatform Include="browser" />
+		<InternalsVisibleTo Include="ModComponents.DataGrid.Tests" />
+		<PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.402" PrivateAssets="all" />
+	</ItemGroup>
+	<!-- Each target framework builds against the oldest ASP.NET Core release of its major that carries no known advisory (net10.0 needs 10.0.16, which patches CVE-2026-136568 in the transitive Microsoft.Extensions.Validation). -->
+	<ItemGroup Condition="'$(TargetFramework)' == 'net9.0'">
+		<PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="9.0.0" />
+	</ItemGroup>
+	<ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+		<PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.16" />
+	</ItemGroup>
+	<!-- BL0011 asks for Virtualize.ItemComparer, which exists only on .NET 11. The grid sets it there (see ModDataGrid.razor.cs) through an
+	     attribute splat the analyzer cannot see. -->
+	<PropertyGroup Condition="'$(TargetFramework)' == 'net11.0'">
+		<NoWarn>$(NoWarn);BL0011</NoWarn>
+	</PropertyGroup>
+	<ItemGroup Condition="'$(TargetFramework)' == 'net11.0'">
+		<PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="11.0.0" />
+	</ItemGroup>
+</Project>

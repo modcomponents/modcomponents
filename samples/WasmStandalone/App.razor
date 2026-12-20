@@ -1,0 +1,138 @@
+@using System.Globalization
+@using Microsoft.JSInterop
+
+<main>
+    <header class="bar">
+        <h1>ModComponents.DataGrid <small>0.1</small></h1>
+        <div class="controls">
+            <label>Rows
+                <select @bind="_rowCount" @bind:after="ReloadAsync" id="row-count">
+                    <option value="1000">1,000</option>
+                    <option value="5000">5,000</option>
+                    <option value="50000">50,000</option>
+                </select>
+            </label>
+            <label>Density
+                <select @bind="_density" id="density">
+                    @foreach (var d in Enum.GetValues<GridDensity>())
+                    {
+                        <option value="@d">@d</option>
+                    }
+                </select>
+            </label>
+            <label>Sort icon
+                <select @bind="_sortIcon" id="sort-icon">
+                    @foreach (var d in Enum.GetValues<GridSortIconStyle>())
+                    {
+                        <option value="@d">@d</option>
+                    }
+                </select>
+            </label>
+            <label>Theme
+                <select @onchange="SetThemeAsync" id="theme">
+                    <option value="">System</option>
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                </select>
+            </label>
+            <label>Data source
+                <select @bind="_mode" @bind:after="ApplyModeAsync" id="scenario">
+                    @foreach (var m in Enum.GetValues<SourceMode>())
+                    {
+                        <option value="@m">@m</option>
+                    }
+                </select>
+            </label>
+            <button type="button" id="fix-source" @onclick="FixSource">Fix source</button>
+            <label><input type="checkbox" @bind="_selectable" id="selectable" /> Selectable</label>
+            <label><input type="checkbox" @bind="_hideRent" @bind:after="ApplyColumnChoice" id="hide-columns" /> Narrow columns (view state)</label>
+        </div>
+    </header>
+
+    <ModDataGrid @ref="_grid" TItem="Lease" TKey="int"
+                 Columns="_columns"
+                 DataSource="_source"
+                 KeySelector="l => l.Id"
+                 @bind-ViewState="_viewState"
+                 Density="_density"
+                 SortIcon="_sortIcon"
+                 Selectable="_selectable"
+                 SelectionChanged="keys => _selectedCount = keys.Count"
+                 LoadFailed="ex => _loadFailures++"
+                 AriaLabel="Leases"
+                 class="lease-grid" />
+
+    <footer class="status">
+        @_rows.Count.ToString("N0", CultureInfo.CurrentCulture) rows ·
+        sort: @(_viewState.Sorts.Count == 0 ? "none" : string.Join(", ", _viewState.Sorts.Select(s => $"{s.ColumnId} {s.Direction}"))) ·
+        columns: @(_viewState.Columns is null ? "all" : string.Join(", ", _viewState.Columns)) ·
+        selected: @_selectedCount ·
+        load failed: @_loadFailures ·
+        data source calls: @_source.Calls
+    </footer>
+</main>
+
+@code {
+    [Inject] private IJSRuntime JS { get; set; } = default!;
+
+    private int _rowCount = 5000;
+    private GridDensity _density = GridDensity.Default;
+    private GridSortIconStyle _sortIcon = GridSortIconStyle.Arrow;
+    private bool _selectable = true;
+    private bool _hideRent;
+    private int _selectedCount;
+    private GridViewState _viewState = GridViewState.Empty;
+    private List<Lease> _rows = Lease.Generate(5000);
+    private CountingSource _source = default!;
+    private ModDataGrid<Lease, int>? _grid;
+    private SourceMode _mode;
+    private int _loadFailures;
+
+    private readonly IReadOnlyList<GridColumnDefinition<Lease>> _columns =
+    [
+        new() { Id = "id", Title = "Id", Type = GridColumnType.Number, Width = 80, ValueSelector = l => l.Id },
+        new() { Id = "tenant", Title = "Tenant", Width = 190, ValueSelector = l => l.Tenant },
+        new() { Id = "property", Title = "Property", Width = 200, ValueSelector = l => l.Property },
+        new() { Id = "state", Title = "State", Width = 80, ValueSelector = l => l.State },
+        new() { Id = "type", Title = "Type", Width = 110, ValueSelector = l => l.Type },
+        new() { Id = "sqft", Title = "Sq ft", Type = GridColumnType.Number, Format = "N0", Width = 110, ValueSelector = l => l.SquareFeet },
+        new() { Id = "rent", Title = "Monthly rent", Type = GridColumnType.Number, Format = "C2", Width = 150, ValueSelector = l => l.MonthlyRent },
+        new() { Id = "psf", Title = "Rent / sq ft", Type = GridColumnType.Number, Format = "N2", Width = 120, ValueSelector = l => l.RentPerSqFt },
+        new() { Id = "start", Title = "Start", Type = GridColumnType.Date, Width = 120, ValueSelector = l => l.Start },
+        new() { Id = "end", Title = "End", Type = GridColumnType.Date, Width = 120, ValueSelector = l => l.End },
+        new() { Id = "active", Title = "Active", Type = GridColumnType.Boolean, Width = 90, TextAlignment = GridTextAlignment.Center, ValueSelector = l => l.Active },
+        new() { Id = "escalation", Title = "Escalation", Type = GridColumnType.Number, Format = "P2", Width = 120, ValueSelector = l => l.Escalation },
+        new() { Id = "notes", Title = "Notes (not sortable)", Sortable = false, Width = 160, ValueSelector = l => l.Tenant.Length > 12 ? "Long tenant name" : "" }
+    ];
+
+    protected override void OnInitialized() => _source = new CountingSource(new InMemoryGridDataSource<Lease>(_rows, _columns));
+
+    private async Task ReloadAsync()
+    {
+        _rows = Lease.Generate(_rowCount);
+        _source = new CountingSource(new InMemoryGridDataSource<Lease>(_rows, _columns)) { Mode = _mode };
+        await Task.CompletedTask;
+    }
+
+    // Heals the source without asking the grid to load again, to show what Try again does.
+    private void FixSource()
+    {
+        _mode = SourceMode.Normal;
+        _source.Mode = _mode;
+    }
+
+    // The mode changes what the same source answers, so the grid is asked to load again.
+    private async Task ApplyModeAsync()
+    {
+        _source.Mode = _mode;
+        if (_grid is not null) await _grid.RefreshAsync();
+    }
+
+    private void ApplyColumnChoice() =>
+        _viewState = _viewState with { Columns = _hideRent ? ["tenant", "state", "rent", "active"] : null };
+
+    private async Task SetThemeAsync(ChangeEventArgs e)
+    {
+        await JS.InvokeVoidAsync("setTheme", e.Value?.ToString());
+    }
+}

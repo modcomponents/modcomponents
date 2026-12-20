@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>ModComponents.DataGrid sample</title>
+    <base href="/" />
+    <link rel="stylesheet" href="_content/ModComponents.DataGrid/mod-datagrid.css" />
+    <link rel="stylesheet" href="app.css" />
+    <link rel="icon" href="data:," />
+</head>
+<body>
+    <div id="app">Loading…</div>
+    <script>
+        // Sample only: an app switches theme by setting data-mod-theme on any ancestor of the grid.
+        window.setTheme = t => t ? document.documentElement.setAttribute("data-mod-theme", t) : document.documentElement.removeAttribute("data-mod-theme");
+    </script>
+    <script src="_framework/blazor.webassembly.js"></script>
+</body>
+</html>

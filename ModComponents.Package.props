@@ -1,0 +1,18 @@
+<Project>
+	<!-- NuGet metadata shared by every packable ModComponents project. One version for all packages, bumped by hand. -->
+	<PropertyGroup>
+		<Version>0.1.0</Version>
+		<Authors>Paul Van Gundy</Authors>
+		<Copyright>Copyright (c) Paul Van Gundy</Copyright>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+		<IncludeSymbols>true</IncludeSymbols>
+		<SymbolPackageFormat>snupkg</SymbolPackageFormat>
+		<PublishRepositoryUrl>true</PublishRepositoryUrl>
+		<RepositoryUrl>https://github.com/ModComponents/ModComponents</RepositoryUrl>
+		<RepositoryType>git</RepositoryType>
+		<PackageProjectUrl>https://github.com/ModComponents/ModComponents</PackageProjectUrl>
+		<ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+		<EmbedUntrackedSources>true</EmbedUntrackedSources>
+	</PropertyGroup>
+</Project>

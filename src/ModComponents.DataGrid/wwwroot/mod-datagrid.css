@@ -1,0 +1,418 @@
+/*
+ * ModComponents.DataGrid
+ *
+ * Plain CSS, no framework. Every class starts with mod-, every custom property with --mod-, and everything lives in
+ * the cascade layers below, so an app decides whether its own styles come before or after.
+ *
+ *   --mod-*        suite tokens, shared by every ModComponents component
+ *   --mod-grid-*   grid tokens, each defaulting to a suite token
+ *
+ * An app overrides a token on :root, on any wrapper element, or on the grid itself (class="my-grid").
+ * Light and dark follow the system; data-mod-theme="light|dark" on any ancestor overrides it.
+ *
+ * Default values are Fluent 2 (webLightTheme and webDarkTheme from @fluentui/tokens, MIT).
+ */
+@layer mod.tokens, mod.components;
+
+/* ------------------------------------------------------------------ suite tokens */
+@layer mod.tokens {
+  :root,
+  [data-mod-theme="light"] {
+    color-scheme: light;
+    --mod-color-accent: #0f6cbd;
+    --mod-color-surface: #ffffff;
+    --mod-color-surface-raised: #fafafa;
+    --mod-color-text: #242424;
+    --mod-color-text-muted: #616161;
+    --mod-color-border: #e0e0e0;
+    --mod-color-danger: #b10e1c;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-mod-theme]) {
+      color-scheme: dark;
+      --mod-color-accent: #479ef5;
+      --mod-color-surface: #292929;
+      --mod-color-surface-raised: #1f1f1f;
+      --mod-color-text: #ffffff;
+      --mod-color-text-muted: #adadad;
+      --mod-color-border: #525252;
+      --mod-color-danger: #dc626d;
+    }
+  }
+
+  [data-mod-theme="dark"] {
+    color-scheme: dark;
+    --mod-color-accent: #479ef5;
+    --mod-color-surface: #292929;
+    --mod-color-surface-raised: #1f1f1f;
+    --mod-color-text: #ffffff;
+    --mod-color-text-muted: #adadad;
+    --mod-color-border: #525252;
+    --mod-color-danger: #dc626d;
+  }
+
+  /* Only raw values live here. A token built from other tokens (the accent tint, the focus ring) is built on the
+     component, because a var() on :root would be resolved with the root's theme, not a wrapper's. An app can still
+     set --mod-color-accent-tint or --mod-focus-ring to replace the built value. */
+  :root {
+    --mod-radius: 4px;
+    --mod-font-family: "Segoe UI", "Segoe UI Web (West European)", system-ui, -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", sans-serif;
+    --mod-space-2: 8px;
+    --mod-focus-ring-offset: -2px;
+    --mod-motion-duration: 120ms;
+    --mod-motion-easing: cubic-bezier(0.33, 0, 0.67, 1);
+  }
+}
+
+/* ------------------------------------------------------------------ the grid */
+@layer mod.components {
+  .mod-grid {
+    /* Grid tokens. Each defaults to a suite token, so restyling the suite restyles the grid. */
+    --mod-grid-font-size: 0.875rem;
+    --mod-grid-header-weight: 600;
+    --mod-grid-header-bg: var(--mod-color-surface-raised);
+    --mod-grid-header-color: var(--mod-color-text);
+    --mod-grid-cell-padding-x: 0.75rem;
+    --mod-grid-row-border: 1px;
+    --mod-grid-row-border-inset: 0px;
+    --mod-grid-row-hover-bg: color-mix(in srgb, var(--mod-color-text) 4%, transparent);
+    --mod-grid-row-selected-bg: var(--mod-color-accent-tint, color-mix(in srgb, var(--mod-color-accent) 12%, var(--mod-color-surface)));
+    --mod-grid-row-selected-hover-bg: color-mix(in srgb, var(--mod-color-accent) 20%, var(--mod-color-surface));
+    --mod-grid-row-selected-text: var(--mod-color-text);
+    --mod-grid-row-selected-bar: 2px;
+    --mod-grid-frame-radius: var(--mod-radius);
+    --mod-grid-sort-icon-dim: 0.45;
+    --mod-grid-sort-order-color: var(--mod-grid-header-color);
+    --mod-grid-state-color: var(--mod-color-text-muted);
+    --mod-grid-state-padding: 1.5rem;
+    --mod-grid-progress-color: var(--mod-color-accent);
+    --mod-grid-progress-height: 2px;
+    --_focus-ring: var(--mod-focus-ring, 2px solid var(--mod-color-accent));
+
+    /* Density sets the row height and the padding, and a touch screen raises the floor to 44 px (--_min-row-height).
+       --mod-grid-row-height, set by an app, replaces the density value but never goes below that floor. The density
+       values are in rem, so rows grow with the root font size and text enlarged in the browser's settings keeps fitting. */
+    --_density-row-height: 2rem;
+    --_min-row-height: 0px;
+    --_row-height: max(var(--_min-row-height), var(--mod-grid-row-height, var(--_density-row-height)));
+
+    position: relative;
+    box-sizing: border-box;
+    height: var(--mod-grid-height, 30rem);
+    max-height: 100dvh;
+    overflow: auto;
+    /* One scrolling element: native momentum scrolling, no touch interception, no scroll chaining into the page. */
+    overscroll-behavior: contain;
+    touch-action: pan-x pan-y;
+    scroll-padding-top: var(--_row-height);
+    /* Keep cells clear of the home indicator and of notches on a full-screen app. */
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+    border: 1px solid var(--mod-color-border);
+    border-radius: var(--mod-grid-frame-radius);
+    background: var(--mod-color-surface);
+    color: var(--mod-color-text);
+    font-family: var(--mod-font-family);
+    font-size: var(--mod-grid-font-size);
+    line-height: 1.4;
+  }
+
+  .mod-grid[data-density="compact"] { --_density-row-height: 1.75rem; --mod-grid-cell-padding-x: 0.5rem; }
+  .mod-grid[data-density="comfortable"] { --_density-row-height: 2.5rem; --mod-grid-cell-padding-x: 1rem; }
+
+  @media (pointer: coarse) {
+    .mod-grid { --_min-row-height: 44px; }
+  }
+
+  /* The grid is one tab stop. While the active cell is in the page it carries the focus ring and the grid does not. */
+  .mod-grid:focus-visible {
+    outline: var(--_focus-ring);
+    outline-offset: var(--mod-focus-ring-offset);
+  }
+
+  .mod-grid:focus-visible[aria-activedescendant] { outline: none; }
+
+  /* The ring shows for keyboard use only (the module sets data-kbd), not after a click or a tap. */
+  .mod-grid[data-kbd][aria-activedescendant]:focus [data-active] {
+    outline: var(--_focus-ring);
+    outline-offset: var(--mod-focus-ring-offset);
+  }
+
+  /* The probe is never seen. The component measures its height to give the virtualizer a row height in pixels. */
+  .mod-grid-probe {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    width: 0;
+    height: var(--_row-height);
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  /* ---------------------------------------------------------------- rows and cells */
+  .mod-grid-row {
+    position: relative;
+    display: flex;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: var(--mod-grid-total-width, 100%);
+    height: var(--_row-height);
+    background-color: var(--mod-color-surface);
+    transition: background-color var(--mod-motion-duration) var(--mod-motion-easing);
+  }
+
+  /* The separator is a pseudo-element, not a border, so it can be inset from the left and thinner than one pixel. */
+  .mod-grid-row::after {
+    content: "";
+    position: absolute;
+    inset-inline: var(--mod-grid-row-border-inset) 0;
+    inset-block-end: 0;
+    height: var(--mod-grid-row-border);
+    background: var(--mod-color-border);
+    pointer-events: none;
+  }
+
+  .mod-grid-cell {
+    flex: none;
+    box-sizing: border-box;
+    padding-inline: var(--mod-grid-cell-padding-x);
+    line-height: var(--_row-height);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mod-grid-cell[data-align="end"] { text-align: end; }
+  .mod-grid-cell[data-align="center"] { text-align: center; }
+  .mod-grid-cell[data-type="number"] { font-variant-numeric: tabular-nums; }
+
+  .mod-grid-placeholder::after { content: none; }
+
+  /* ---------------------------------------------------------------- header */
+  .mod-grid-head {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    width: 100%;
+    min-width: var(--mod-grid-total-width, 100%);
+  }
+
+  .mod-grid-body { min-width: var(--mod-grid-total-width, 100%); }
+
+  /* ---------------------------------------------------------------- loading, empty and failed */
+  .mod-grid-progress {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    height: var(--mod-grid-progress-height);
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .mod-grid-progress::before {
+    content: "";
+    display: block;
+    width: 30%;
+    height: 100%;
+    background: var(--mod-grid-progress-color);
+    animation: mod-grid-progress 1.1s var(--mod-motion-easing) infinite;
+  }
+
+  @keyframes mod-grid-progress {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(340%); }
+  }
+
+  .mod-grid-state { height: auto; }
+  .mod-grid-state::after { content: none; }
+
+  .mod-grid-state-cell {
+    flex: 1;
+    width: auto;
+    overflow: visible;
+    white-space: normal;
+    line-height: 1.4;
+    padding-block: var(--mod-grid-state-padding);
+  }
+
+  /* Sticky to the left, so the message stays in view when the columns are scrolled sideways. */
+  .mod-grid-state-content {
+    position: sticky;
+    inset-inline-start: var(--mod-grid-state-padding);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+    width: max-content;
+    max-width: min(32rem, calc(100vw - 4rem));
+    color: var(--mod-grid-state-color);
+  }
+
+  .mod-grid-state-text { margin: 0; }
+
+  .mod-grid-retry {
+    box-sizing: border-box;
+    min-height: var(--_row-height);
+    padding: 0 1rem;
+    border: 1px solid currentColor;
+    border-radius: var(--mod-radius);
+    background: transparent;
+    color: var(--mod-color-accent);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mod-grid-retry:focus-visible {
+    outline: var(--_focus-ring);
+    outline-offset: 2px;
+  }
+
+  .mod-grid-header-row,
+  .mod-grid-header-row .mod-grid-cell { background-color: var(--mod-grid-header-bg); }
+
+  .mod-grid-colhead {
+    font-weight: var(--mod-grid-header-weight);
+    color: var(--mod-grid-header-color);
+    line-height: normal;
+    padding-inline: 0;
+    display: flex;
+    align-items: center;
+  }
+
+  /* A caption without a sort button gets the cell padding itself. */
+  .mod-grid-colhead > .mod-grid-title { padding-inline: var(--mod-grid-cell-padding-x); }
+  .mod-grid-colhead[data-align="end"] { justify-content: flex-end; }
+  .mod-grid-colhead[data-align="center"] { justify-content: center; }
+
+  .mod-grid-sort {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    box-sizing: border-box;
+    max-width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0 var(--mod-grid-cell-padding-x);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color var(--mod-motion-duration) var(--mod-motion-easing);
+  }
+
+  .mod-grid-colhead[data-align="end"] .mod-grid-sort { flex-direction: row-reverse; }
+  .mod-grid-colhead[data-align="center"] .mod-grid-sort { justify-content: center; }
+
+  .mod-grid-sort:focus-visible {
+    outline: var(--_focus-ring);
+    outline-offset: var(--mod-focus-ring-offset);
+  }
+
+  .mod-grid-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The sort icon is always there, because touch has no hover. It is dimmed until the column is sorted. */
+  .mod-grid-sort-icon {
+    display: inline-flex;
+    flex: none;
+    opacity: var(--mod-grid-sort-icon-dim);
+  }
+
+  .mod-grid-sort[data-sorted] .mod-grid-sort-icon { opacity: 1; color: var(--mod-color-accent); }
+
+  /* With more than one sorted column, each shows its place in the order. */
+  .mod-grid-sort-order {
+    flex: none;
+    margin-inline-start: -2px;
+    font-size: 0.75em;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--mod-grid-sort-order-color);
+  }
+
+  .mod-icon { display: block; width: 16px; height: 16px; }
+
+  /* Both icon sets ship; the root says which one shows. */
+  .mod-grid[data-sort-icon="arrow"] .mod-icon[data-icon="chevron"],
+  .mod-grid[data-sort-icon="chevron"] .mod-icon[data-icon="arrow"] { display: none; }
+
+  /* ---------------------------------------------------------------- row states: each changes the background only */
+  .mod-grid-row[aria-selected] { cursor: pointer; }
+
+  @media (hover: hover) and (pointer: fine) {
+    .mod-grid-body .mod-grid-row:not(.mod-grid-placeholder):hover { background-image: linear-gradient(var(--mod-grid-row-hover-bg), var(--mod-grid-row-hover-bg)); }
+    .mod-grid-sort:hover { background-color: var(--mod-grid-row-hover-bg); }
+  }
+
+  .mod-grid-row[data-selected] {
+    background-color: var(--mod-grid-row-selected-bg);
+    color: var(--mod-grid-row-selected-text);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .mod-grid-body .mod-grid-row[data-selected]:hover {
+      background-color: var(--mod-grid-row-selected-hover-bg);
+      background-image: none;
+    }
+  }
+
+  /* Selection never relies on color alone: a selected row also has a bar on its left edge. */
+  .mod-grid-row[data-selected]::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: var(--mod-grid-row-selected-bar);
+    background: var(--mod-color-accent);
+  }
+
+  /* ---------------------------------------------------------------- inputs, for the parts that add them */
+  .mod-grid input,
+  .mod-grid select,
+  .mod-grid textarea {
+    /* Safari on iOS zooms the page when a smaller input takes focus. */
+    font-size: max(16px, 1em);
+  }
+
+  /* ---------------------------------------------------------------- user preferences */
+  @media (prefers-reduced-motion: reduce) {
+    .mod-grid { --mod-motion-duration: 0ms !important; }
+    /* A moving bar becomes a still one: the grid is busy, shown without motion. */
+    .mod-grid-progress::before { width: 100%; animation: none; opacity: 0.5; }
+  }
+
+  /* High contrast: every token maps to a system color, and tints and fills are dropped. */
+  @media (forced-colors: active) {
+    .mod-grid {
+      --mod-color-accent: Highlight;
+      --mod-color-surface: Canvas;
+      --mod-color-surface-raised: Canvas;
+      --mod-color-text: CanvasText;
+      --mod-color-text-muted: GrayText;
+      --mod-color-border: CanvasText;
+      --mod-color-danger: CanvasText;
+      --mod-grid-row-selected-bg: Canvas;
+      --mod-grid-row-selected-hover-bg: Canvas;
+      --mod-grid-row-hover-bg: transparent;
+      --mod-grid-sort-icon-dim: 1;
+      border-color: CanvasText;
+    }
+
+    .mod-grid-row[data-selected] { outline: 2px solid Highlight; outline-offset: -2px; }
+    .mod-grid-row[data-selected]::before { background: Highlight; }
+    .mod-grid-progress::before { background: Highlight; }
+    .mod-grid-retry { color: ButtonText; }
+    .mod-grid-sort-icon { color: ButtonText; }
+    .mod-grid-sort[data-sorted] .mod-grid-sort-icon { color: Highlight; }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "wasm-sample",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "samples/WasmStandalone", "--urls", "http://localhost:5301"],
+      "port": 5301
+    }
+  ]
+}

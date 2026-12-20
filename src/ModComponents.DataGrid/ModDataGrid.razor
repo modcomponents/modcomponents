@@ -1,0 +1,130 @@
+@namespace ModComponents.DataGrid
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.AspNetCore.Components.Web.Virtualization
+@using ModComponents.DataGrid.Internal
+@typeparam TItem
+@typeparam TKey where TKey : notnull
+
+@* The scrolling element is the grid itself, so the header and the body always move together sideways. *@
+<div @ref="_root" @attributes="RootAttributes">
+    <div @ref="_probe" class="mod-grid-probe" role="presentation" aria-hidden="true"></div>
+
+    <div class="mod-grid-head" role="rowgroup">
+        <div class="mod-grid-row mod-grid-header-row" role="row" aria-rowindex="1">
+            @for (var i = 0; i < _visible.Count; i++)
+            {
+                var column = _visible[i];
+                var sort = SortOf(column);
+                <div class="mod-grid-cell mod-grid-colhead"
+                     id="@CellId(-1, i)"
+                     role="columnheader"
+                     aria-colindex="@(i + 1)"
+                     data-active="@ActiveMark(-1, i)"
+                     aria-sort="@AriaSort(column, sort)"
+                     data-align="@CaptionAlignment(column)"
+                     style="@CellStyle(column)">
+                    @if (column.Sortable)
+                    {
+                        var position = SortPosition(column);
+                        var columnIndex = i;
+                        <button type="button" class="mod-grid-sort" tabindex="-1"
+                                data-sorted="@(sort is null ? null : "true")"
+                                aria-describedby="@(position > 0 ? OrderId(i) : null)"
+                                @onclick="e => ClickSortAsync(column, e)">
+                            <span class="mod-grid-title">@column.Title</span>
+                            <span class="mod-grid-sort-icon" aria-hidden="true">@GridIcons.SortIcons(sort?.Direction)</span>
+                            @if (position > 0)
+                            {
+                                <span class="mod-grid-sort-order" aria-hidden="true">@position</span>
+                            }
+                        </button>
+                        @if (position > 0)
+                        {
+                            <span id="@OrderId(columnIndex)" hidden>Sort priority @position of @_state.Sorts.Count</span>
+                        }
+                    }
+                    else
+                    {
+                        <span class="mod-grid-title">@column.Title</span>
+                    }
+                </div>
+            }
+        </div>
+        @if (_loading)
+        {
+            <div class="mod-grid-progress" aria-hidden="true"></div>
+        }
+    </div>
+
+    <div class="mod-grid-body" role="rowgroup">
+        <Virtualize @key="_rowHeight"
+                    @ref="_virtualize"
+                    TItem="GridRow<TItem>"
+                    ItemsProvider="_provider"
+                    ItemSize="(float)_rowHeight"
+                    OverscanCount="OverscanCount ?? (_coarse ? 10 : 3)"
+                    @attributes="_virtualizeAttributes">
+            <ItemContent Context="row">
+                <div class="mod-grid-row"
+                     role="row"
+                     aria-rowindex="@(row.Index + 2)"
+                     aria-selected="@AriaSelected(row.Item)"
+                     data-selected="@(IsSelected(row.Item) ? "true" : null)"
+                     style="height:@(Px(_rowHeight))"
+                     @key="KeySelector(row.Item)"
+                     @onclick="RowClick(row.Item)">
+                    @for (var i = 0; i < _visible.Count; i++)
+                    {
+                        var column = _visible[i];
+                        <div class="mod-grid-cell"
+                             id="@CellId(row.Index, i)"
+                             role="gridcell"
+                             aria-colindex="@(i + 1)"
+                             data-active="@ActiveMark(row.Index, i)"
+                             data-align="@TextAlignment(column)"
+                             data-type="@TypeName(column)"
+                             style="@CellStyle(column)">@GridCellFormatter.Format(column, column.ValueSelector(row.Item))</div>
+                    }
+                </div>
+            </ItemContent>
+            <Placeholder>
+                <div class="mod-grid-row mod-grid-placeholder" aria-hidden="true" style="height:@(Px(_rowHeight))"></div>
+            </Placeholder>
+        </Virtualize>
+
+        @if (_error is not null || _totalCount == 0)
+        {
+            <div class="mod-grid-row mod-grid-state" role="row" aria-rowindex="2">
+                <div class="mod-grid-cell mod-grid-state-cell" role="gridcell" aria-colspan="@Math.Max(_visible.Count, 1)">
+                    @if (_error is not null)
+                    {
+                        <div class="mod-grid-state-content" role="alert">
+                            @if (ErrorContent is not null)
+                            {
+                                @ErrorContent(_error)
+                            }
+                            else
+                            {
+                                <p class="mod-grid-state-text">Rows could not be loaded.</p>
+                                <button type="button" class="mod-grid-retry" @onclick="RefreshAsync">Try again</button>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="mod-grid-state-content" role="status">
+                            @if (EmptyContent is not null)
+                            {
+                                @EmptyContent
+                            }
+                            else
+                            {
+                                <p class="mod-grid-state-text">No rows to show.</p>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>
